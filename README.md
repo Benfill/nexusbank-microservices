@@ -99,7 +99,7 @@ You need Java 8 or later, Maven, PostgreSQL on port 5432, and Node.js with npm.
    GIT_PASSWORD=unused
    ```
 
-   These values are only needed to read a private repository, so leave them as shown. **Never put a real token in a file that you commit.**
+   These values are only needed to read a private repository, so leave them as shown.
 
 4. Build the five applications:
 
@@ -156,4 +156,3 @@ The unit tests cover reading and deleting customers, and creating accounts. Test
 
 - No authentication or authorisation: anyone who can reach the gateway can read and change the data.
 - `backend/docker-compose.yml` is not complete. It lists the config, discovery and gateway services only, without the two business services or PostgreSQL, and the applications look for the config service on `localhost`. Use the steps above instead.
-- The database password in `configs/` is a local development value.
