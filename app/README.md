@@ -1,28 +1,20 @@
-my-app/
-├── public/                  # Static assets (e.g., index.html, favicon)
-├── src/
-│   ├── api/                 # Axios API configuration and services
-│   │   └── clientService.ts # API calls for clients
-│   │   └── accountService.ts# API calls for accounts
-│   ├── components/          # Reusable UI components
-│   │   └── Header.tsx
-│   │   └── Footer.tsx
-│   │   └── ClientForm.tsx   # Form for client management
-│   │   └── AccountForm.tsx  # Form for account management
-│   ├── pages/               # Page components (one per route)
-│   │   └── HomePage.tsx     # Dashboard for clients and accounts
-│   │   └── ClientPage.tsx   # Client management page
-│   │   └── AccountPage.tsx  # Account management page
-│   ├── types/               # TypeScript interfaces/types
-│   │   └── clientTypes.ts   # Types for clients
-│   │   └── accountTypes.ts  # Types for accounts
-│   ├── utils/               # Utility functions
-│   │   └── validation.ts    # Form validation logic
-│   ├── App.tsx              # Main app component with routing
-│   ├── main.tsx             # Entry point of the app
-│   └── index.css            # Global styles
-├── .env                     # Environment variables
-├── package.json             # Project dependencies
-├── tsconfig.json            # TypeScript configuration
-├── README.md                # Project documentation
-└── ...                      # Other configuration files (e.g., .gitignore)
+# NexusBank interface
+
+React interface for NexusBank. It lists, creates, updates and deletes customers and accounts through the gateway. For the architecture and the backend setup, see the [main README](../README.md).
+
+```bash
+npm install
+npm start
+```
+
+The interface opens on <http://localhost:3000>. The address of the gateway is set by `REACT_APP_API_BASE_URL` in `.env`, `http://localhost:8080/api` by default.
+
+```text
+src/
+├── api/          Requests for customers and accounts
+├── components/   Header, footer, form and table
+├── pages/        Home, customers and accounts
+├── types/        TypeScript types
+├── utils/        Form helpers
+└── App.tsx       Routes
+```

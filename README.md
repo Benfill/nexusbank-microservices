@@ -1,170 +1,158 @@
 # NexusBank Microservices
-![NexusBank-02-25-2025_09_18_AM](https://github.com/user-attachments/assets/35ec886c-9e07-44b5-971c-f956101084f7)
 
-NexusBank is a modern banking application built with a microservices architecture. The project includes both backend microservices and a React frontend for a complete banking system solution.
+![Home page of the NexusBank interface](https://github.com/user-attachments/assets/35ec886c-9e07-44b5-971c-f956101084f7)
 
-## Table of Contents
-- [Overview](#overview)
-- [Links](#links)
-- [Project Architecture](#project-architecture)
-- [Microservices](#microservices)
-- [Frontend](#frontend)
-- [Technologies](#technologies)
-- [Getting Started](#getting-started)
-- [API Documentation](#api-documentation)
-- [Contributing](#contributing)
+NexusBank is a learning project about microservices. It manages bank customers and their accounts (current and savings) with five Spring Boot applications and a React interface. I built it alone in February and March 2025.
 
-## Overview
+> **Project status:** learning project, not a real banking system. There is no login, no money transfer and no transaction history. Run it on your own machine only.
 
-NexusBank modernizes banking infrastructure with a microservices-based backend and a React frontend. The system manages customers and their banking accounts (current and savings) through REST APIs.
+## Contents
 
-## Links
-- [Jira](https://benfill.atlassian.net/jira/software/projects/NXBNK/boards/634?atlOrigin=eyJpIjoiNmU0MDA2MmY0NzI4NGMzYTk1ZWM4YjMyMTdiZGVhNTUiLCJwIjoiaiJ9)
-- [Uml](https://github.com/Benfill/nexusbank-microservices/tree/main/UML)
+- [Architecture](#architecture)
+- [API](#api)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Tests](#tests)
+- [Known limits](#known-limits)
 
-## Project Architecture
+## Architecture
 
-The application is built using a microservices architecture with the following components:
-
-```
-┌─────────────────┐     ┌─────────────────┐
-│    React UI     │────▶│  Gateway Service │
-└─────────────────┘     └────────┬────────┘
-                                 │
-                                 ▼
-┌─────────────────┐     ┌─────────────────┐
-│  Config Service │◀────│Discovery Service │
-└─────────────────┘     └────────┬────────┘
-                                 │
-                      ┌──────────┴──────────┐
-                      │                     │
-               ┌──────▼─────┐        ┌──────▼─────┐
-               │  Customer  │◀───────│   Account  │
-               │  Service   │        │   Service  │
-               └──────┬─────┘        └──────┬─────┘
-                      │                     │
-                      ▼                     ▼
-               ┌──────────────┐      ┌──────────────┐
-               │   Customer   │      │    Account   │
-               │   Database   │      │   Database   │
-               └──────────────┘      └──────────────┘
+```mermaid
+flowchart TD
+    UI["React interface<br/>port 3000"] -->|HTTP| GW["Gateway<br/>port 8080"]
+    GW -->|"/api/customers"| CUS["Customer service<br/>port 8081"]
+    GW -->|"/api/accounts"| ACC["Account service<br/>port 8082"]
+    CUS <-->|HTTP| ACC
+    CUS --> CDB[("customer-service<br/>PostgreSQL")]
+    ACC --> ADB[("account-service<br/>PostgreSQL")]
+    GW -.->|finds services| DIS["Discovery, Eureka<br/>port 8761"]
+    CUS -.->|registers| DIS
+    ACC -.->|registers| DIS
+    CFG["Config service<br/>port 8888"] -.->|settings at startup| GW
+    CFG -.-> DIS
+    CFG -.-> CUS
+    CFG -.-> ACC
 ```
 
-## Microservices
+| Application | Port | Role |
+| --- | --- | --- |
+| `config-service` | 8888 | Gives each application its settings at startup, with Spring Cloud Config. By default it reads the [`configs/`](configs) folder from this GitHub repository. |
+| `discovery-service` | 8761 | Eureka registry. The other services register here, so they can find each other by name. |
+| `gateway-service` | 8080 | Single entry point for the interface. Routes each request to the right service with Spring Cloud Gateway. |
+| `customer-service` | 8081 | Customers, stored in its own database. |
+| `account-service` | 8082 | Accounts, stored in its own database. |
 
-1. **Config Service** (Port 8888): Central configuration management
-   - Manages configuration for all services
-   - Uses Spring Cloud Config with Git backend
+How the two business services work together:
 
-2. **Discovery Service** (Port 8761): Service registry
-   - Implements Netflix Eureka for service discovery
-   - Provides service registration and discovery
+- When an account is created, the account service asks the customer service for the customer.
+- A customer can have one account of each type (`CURRENT`, `SAVING`). A second one of the same type is refused.
+- When a customer is read, the customer service adds the accounts of that customer.
+- When a customer is deleted, their accounts are deleted too.
 
-3. **Gateway Service** (Port 8080): API Gateway
-   - Single entry point for all API requests
-   - Routes requests to appropriate microservices
-   - Implements Spring Cloud Gateway
+UML diagrams: [class diagram](UML/NexusBank_Class-Diagram.pdf) and [use cases](UML/NexusBank_Use-Case.pdf).
 
-4. **Customer Service** (Port 8081): Customer management
-   - Manages customer data
-   - Provides customer creation, retrieval, and listing functionality
-   - Connected to PostgreSQL database
+## API
 
-5. **Account Service** (Port 8082): Account management
-   - Manages account data including savings and current accounts
-   - Provides account creation, retrieval, and listing functionality
-   - Connected to PostgreSQL database
+All addresses go through the gateway, `http://localhost:8080`.
 
-## Frontend
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/customers` | List customers |
+| `GET /api/customers/search/{id}` | One customer, with their accounts |
+| `POST /api/customers` | Create a customer (`name`, `email`) |
+| `PUT /api/customers/{id}` | Update a customer |
+| `DELETE /api/customers/{id}` | Delete a customer and their accounts |
+| `GET /api/accounts` | List accounts |
+| `GET /api/accounts/display/{id}` | One account |
+| `GET /api/accounts/customer/{customerId}` | Accounts of a customer |
+| `POST /api/accounts` | Create an account (`balance`, `customerId`, `type`) |
+| `PUT /api/accounts/{id}` | Update an account |
+| `DELETE /api/accounts/{id}` | Delete an account |
+| `DELETE /api/accounts/customer/{customerId}` | Delete all accounts of a customer |
 
-The application includes a React frontend that consumes the APIs provided by the microservices:
+Swagger UI for the customer service: <http://localhost:8081/swagger-ui/index.html>.
 
-- **Material UI**: Modern interface for banking operations
-  - Customer registration and management
-  - Account creation and management
-  - Responsive design
+## Tech stack
 
-## Technologies
+- **Backend:** Java 8, Spring Boot 2.7, Spring Cloud 2021 (Config, Gateway, Eureka), Spring Data JPA, MapStruct, Maven
+- **Database:** PostgreSQL
+- **Frontend:** React 18, TypeScript, Material UI, Tailwind CSS, Axios, React Router
+- **Tests:** JUnit, Mockito
 
-### Backend
-- **Spring Boot**: Core framework
-- **Spring Cloud**: Microservices ecosystem
-  - Spring Cloud Config
-  - Spring Cloud Gateway
-  - Netflix Eureka
-- **Spring Data JPA**: Database access
-- **PostgreSQL**: Relational database
-- **Maven**: Dependency management
-- **Docker**: Containerization
+## Getting started
 
-### Frontend
-- **React**: Frontend library
-- **Axios**: HTTP client
-- **React Router**: Navigation
-- **Tailwind/Material UI**: UI components
+You need Java 8 or later, Maven, PostgreSQL on port 5432, and Node.js with npm.
 
-## Getting Started
+1. Clone the repository:
 
-### Prerequisites
-- Java 8
-- Maven
-- Docker & Docker Compose
-- Node.js and npm (for the frontend)
-
-### Running the Application
-
-1. **Clone the repository**:
    ```bash
    git clone https://github.com/Benfill/nexusbank-microservices.git
    cd nexusbank-microservices
    ```
 
-2. **Build services**:
-   ```bash
-   mvn clean package -f config-service/pom.xml
-   mvn clean package -f discovery-service/pom.xml
-   mvn clean package -f gateway-service/pom.xml
-   mvn clean package -f customer-service/pom.xml
-   mvn clean package -f account-service/pom.xml
+2. Create two PostgreSQL databases, `customer-service` and `account-service`. Check that the database user and password in `configs/customer-service.yml` and `configs/account-service.yml` match your local PostgreSQL.
+
+3. Create the file `backend/config-service/.env`. The config service does not start without it:
+
+   ```env
+   GIT_USERNAME=unused
+   GIT_PASSWORD=unused
    ```
 
-3. **Run with Docker Compose**:
+   These values are only needed to read a private repository, so leave them as shown.
+
+4. Build the five applications:
+
    ```bash
-   docker-compose up --build
+   for service in config discovery gateway customer account; do
+     mvn clean package -DskipTests -f backend/$service-service/pom.xml
+   done
    ```
 
-4. **Start the frontend** (in a separate terminal):
+5. Start each application in its own terminal, in this order. Wait for each of the first two to be ready before you start the next one.
+
    ```bash
-   cd frontend
+   # 1. Config service, reading your local configs/ folder
+   cd backend/config-service
+   java -jar target/config-0.0.1-SNAPSHOT.jar \
+     --spring.profiles.active=native \
+     --spring.cloud.config.server.native.search-locations=file:../../configs
+
+   # 2 to 5. The others, each from the root of the repository
+   mvn spring-boot:run -f backend/discovery-service/pom.xml
+   mvn spring-boot:run -f backend/customer-service/pom.xml
+   mvn spring-boot:run -f backend/account-service/pom.xml
+   mvn spring-boot:run -f backend/gateway-service/pom.xml
+   ```
+
+   The two options after the first `java -jar` make your local changes in `configs/` count. Without them, the config service reads the settings published on GitHub.
+
+6. Start the interface:
+
+   ```bash
+   cd app
    npm install
    npm start
    ```
 
-5. **Access the application**:
-   - Frontend: http://localhost:3000
-   - Eureka Dashboard: http://localhost:8761
-   - API Gateway: http://localhost:8080
+Then open <http://localhost:3000> for the interface or <http://localhost:8761> for the Eureka dashboard. The gateway can answer 503 for about 30 seconds, until the services appear in Eureka.
 
-## API Documentation
+## Tests
 
-### Customer Service APIs
+Run the tests of one service with `mvn test -f backend/customer-service/pom.xml`. The startup tests of the customer and account services need the config service and PostgreSQL to be running.
 
-- **GET /api/customers**: Get all customers
-- **GET /api/customers/{id}**: Get customer by ID
-- **POST /api/customers**: Create a new customer
-- **DELETE /api/customers/{id}**: Delete a customer
+Results on 23 December 2026, with the applications running:
 
-### Account Service APIs
+| Project | Tests | Result |
+| --- | --- | --- |
+| `customer-service` | 8 unit tests, 1 startup test | 9 passed |
+| `account-service` | 2 unit tests, 1 startup test | 3 passed |
+| `config-service`, `discovery-service`, `gateway-service` | 1 startup test each | 3 passed |
+| `app` (React) | 1 test file | Fails to run: Jest cannot load the Axios module |
 
-- **GET /api/accounts**: Get all accounts
-- **GET /api/accounts/{id}**: Get account by ID
-- **GET /api/accounts/customer/{customerId}**: Get accounts by customer ID
-- **POST /api/accounts**: Create a new account
+The unit tests cover reading and deleting customers, and creating accounts. Test coverage has not been measured.
 
-## Contributing
+## Known limits
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+- No authentication or authorisation: anyone who can reach the gateway can read and change the data.
+- `backend/docker-compose.yml` is not complete. It lists the config, discovery and gateway services only, without the two business services or PostgreSQL, and the applications look for the config service on `localhost`. Use the steps above instead.
