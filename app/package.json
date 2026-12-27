@@ -46,6 +46,9 @@
       "last 1 safari version"
     ]
   },
+  "overrides": {
+    "websocket-driver": "^0.8.3"
+  },
   "devDependencies": {
     "tailwindcss": "^3.4.17"
   }
